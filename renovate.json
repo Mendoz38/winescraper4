@@ -11,7 +11,13 @@
     {
       "description": "Seuls les correctifs sont fusionnés automatiquement ; mineures et majeures restent manuelles",
       "matchUpdateTypes": ["patch"],
+      "groupName": "correctifs",
       "automerge": true
+    },
+    {
+      "description": "Mineures regroupées en une seule PR pour éviter les conflits sur pnpm-lock.yaml",
+      "matchUpdateTypes": ["minor"],
+      "groupName": "mineures"
     },
     {
       "description": "Types Node alignés sur l'image node:22 des conteneurs : relever en même temps que l'image",
