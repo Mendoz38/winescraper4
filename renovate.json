@@ -6,6 +6,7 @@
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
   "automergeStrategy": "squash",
+  "rangeStrategy": "bump",
   "enabledManagers": ["npm", "dockerfile"],
   "packageRules": [
     {
