@@ -13,6 +13,21 @@ const AXIOS_HEADERS = {
   Connection: 'keep-alive',
 };
 
+// Métadonnées client hints d'un Chrome 124 Windows ordinaire (cohérent avec le User-Agent ci-dessus)
+const CHROME_UA_METADATA = {
+  brands: [
+    { brand: 'Chromium', version: '124' },
+    { brand: 'Google Chrome', version: '124' },
+    { brand: 'Not-A.Brand', version: '99' },
+  ],
+  fullVersion: '124.0.0.0',
+  platform: 'Windows',
+  platformVersion: '10.0.0',
+  architecture: 'x86',
+  model: '',
+  mobile: false,
+};
+
 const BROWSER_EXEC = process.env.BROWSER_EXEC || runtimeConfig.BROWSER_EXEC;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -123,7 +138,9 @@ const fetchLazy = async (url, { loadMore } = {}) => {
   const page = await browser.newPage();
   try {
     await page.setViewport({ width: 1366, height: 900 });
-    await page.setUserAgent(AXIOS_HEADERS['User-Agent']);
+    // Client hints (sec-ch-ua) alignés sur le User-Agent : sinon Chrome headless envoie « HeadlessChrome »,
+    // repéré par certains pare-feu (403 dès la première requête)
+    await page.setUserAgent({ userAgent: AXIOS_HEADERS['User-Agent'], userAgentMetadata: CHROME_UA_METADATA });
 
     const response = await page.goto(url, { timeout: 60000, waitUntil: 'domcontentloaded' });
     const status = response?.status() ?? null;
