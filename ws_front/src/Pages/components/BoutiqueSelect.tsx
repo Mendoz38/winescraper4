@@ -22,9 +22,9 @@ export default function BoutiqueSelect({ value, onChange }: Props) {
       showSearch
       allowClear
       loading={isLoading}
-      placeholder="Rechercher une boutique"
       value={value == null || value === '' ? undefined : Number(value)}
-      onChange={(v) => onChange?.(v ?? null)}
+      // allowClear : la croix renvoie undefined, que le typage d'antd n'annonce pas
+      onChange={(v: number | undefined) => onChange?.(v ?? null)}
       options={options}
       filterOption={(input, option) => normalize(option?.label).includes(normalize(input))}
     />
