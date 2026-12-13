@@ -24,6 +24,8 @@ describe('scraperRoutes', () => {
     shop = await startServer({
       '/vins': productPage([vin(1), vin(2)]),
       '/limited': { status: 429, body: 'slow' },
+      '/p1': productPage([vin(1)], { next: '/p2' }),
+      '/p2': productPage([vin(2)]),
     });
     back = await startServer({
       '/ws/boutiques/La%20Cave%20%26%20Co/import': () => backResponse,
@@ -58,6 +60,16 @@ describe('scraperRoutes', () => {
       const { status, body } = await post('/scrape', { id: 1, scrapeData: { url: `${shop.url}/vins`, data: productData } });
       expect(status).toBe(200);
       expect(body.map((r) => r.cuvee)).toEqual(['Cuvée 1', 'Cuvée 2']);
+    });
+
+    it('aperçu : première URL seulement, sans suivre la pagination', async () => {
+      const { status, body } = await post('/scrape', {
+        id: 1,
+        scrapeData: { url: [`${shop.url}/p[1-2]`], pagination: 'a.next', data: productData },
+      });
+      expect(status).toBe(200);
+      expect(body.map((r) => r.cuvee)).toEqual(['Cuvée 1']);
+      expect(shop.hits['/p2']).toBeUndefined();
     });
 
     it('renvoie 500 et le message si la config est invalide', async () => {

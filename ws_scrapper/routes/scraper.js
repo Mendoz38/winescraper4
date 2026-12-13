@@ -301,4 +301,4 @@ const scrape = async (config) => {
   return rows;
 };
 
-module.exports = { scrape };
+module.exports = { scrape, expandUrls };

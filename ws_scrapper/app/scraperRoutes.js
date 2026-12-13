@@ -1,14 +1,15 @@
 const axios = require('axios');
-const { scrape } = require('../routes/scraper');
+const { scrape, expandUrls } = require('../routes/scraper');
 const { executeScrape } = require('./run-scrape');
 const backBaseUrl = process.env.WS_BACK_BASE_URL;
 
 module.exports = (app) => {
-  // Aperçu brut
+  // Aperçu brut : première URL seulement, sans pagination ni load more (vérifier le format des données extraites)
   app.post('/scrape', async (req, res) => {
     try {
       const { id, scrapeData } = req.body;
-      const rows = await scrape(scrapeData);
+      const firstUrl = scrapeData?.url ? expandUrls(scrapeData.url)[0] : scrapeData?.url;
+      const rows = await scrape(scrapeData && { ...scrapeData, url: firstUrl, pagination: null, load_more: null });
       console.log('[routes] scrape:done id=', id, 'rows=', rows.length);
       res.json(rows);
     } catch (err) {

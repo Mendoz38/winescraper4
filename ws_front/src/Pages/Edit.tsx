@@ -237,7 +237,7 @@ export function EditPage({ id }: Props) {
           </Button>
           <h1 className="display-title m-0 text-3xl font-bold text-[var(--sea-ink)]">{title}</h1>
           {isEdit && (
-            <Button type="primary" danger icon={<DeleteOutlined />} onClick={handleDelete}>
+            <Button className="button-delete" icon={<DeleteOutlined />} onClick={handleDelete}>
               Supprimer
             </Button>
           )}
@@ -248,7 +248,7 @@ export function EditPage({ id }: Props) {
         ) : (
           <Card style={{ marginTop: '2rem' }}>
             <Form form={form} layout="vertical" onFinish={handleSubmit} initialValues={isEdit ? undefined : ADD_INITIAL_VALUES}>
-              <Button type="primary" htmlType="submit" loading={loading} block className="button-save">
+              <Button htmlType="submit" loading={loading} block className="button-save button-save-top">
                 {isEdit ? 'Sauvegarder' : 'Créer'}
               </Button>
 
@@ -269,7 +269,7 @@ export function EditPage({ id }: Props) {
               ))}
 
               <Space>
-                <Button type="primary" htmlType="submit" loading={loading}>
+                <Button htmlType="submit" loading={loading} className="button-save">
                   {isEdit ? 'Sauvegarder' : 'Créer'}
                 </Button>
                 <Button onClick={() => navigate({ to: '/' })}>Annuler</Button>

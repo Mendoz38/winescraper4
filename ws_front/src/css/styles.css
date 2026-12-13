@@ -91,8 +91,29 @@ body {
   align-items: center;
   justify-content: space-between;
 }
-.button-save {
+/* Boutons en contour, couleurs douces : vert = sauvegarder, rouge = supprimer */
+.ant-btn.button-save {
+  color: #2f8a57;
+  border-color: #8fd1aa;
+  background: #f1faf4;
+}
+.ant-btn.button-save:hover {
+  color: #23704a !important;
+  border-color: #2f8a57 !important;
+  background: #e3f5ea !important;
+}
+.button-save-top {
   margin-bottom: 10px;
+}
+.ant-btn.button-delete {
+  color: #c0504d;
+  border-color: #eab4b2;
+  background: #fdf3f3;
+}
+.ant-btn.button-delete:hover {
+  color: #a33b38 !important;
+  border-color: #c0504d !important;
+  background: #fbe6e5 !important;
 }
 
 .ant-form-item {
