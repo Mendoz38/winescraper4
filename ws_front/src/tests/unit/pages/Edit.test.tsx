@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditPage } from '../../../Pages/Edit';
 import * as api from '#/api/endpoints/scrappers';
 import { message, Modal } from 'antd';
@@ -22,6 +22,10 @@ function renderWithProviders(node: React.ReactElement) {
 }
 
 describe('EditPage', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'fetchBoutiques').mockResolvedValue([{ id: 12, nom_boutique: 'Boutique Douze' }]);
+  });
+
   it('crée un scrapper en mode ajout', async () => {
     vi.spyOn(api, 'createScrapper').mockResolvedValue({ id: 'new-1' } as api.Scrapper);
     vi.spyOn(message, 'success');

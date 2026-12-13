@@ -128,6 +128,33 @@ body {
   right: 12px;
 }
 
+/* Champs mis en évidence : une couleur par variante (field-hl-*) */
+.field-hl-extract {
+  --hl: var(--lagoon-deep);
+  --hl-bg: #f0f9f8;
+}
+.field-hl-mode {
+  --hl: #7c3aed;
+  --hl-bg: #f5f0ff;
+}
+.field-hl-pagination {
+  --hl: #d97706;
+  --hl-bg: #fff7eb;
+}
+.field-hl-niveau {
+  --hl: #b42318;
+  --hl-bg: #fef1f0;
+}
+.field-highlight .ant-input {
+  border-color: var(--hl);
+  background: var(--hl-bg);
+}
+.floating-label.field-highlight .ant-form-item-label,
+.floating-label.field-highlight .ant-form-item-label label {
+  color: var(--hl);
+  font-weight: 700;
+}
+
 .input-deux-colonnes {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -152,6 +179,9 @@ body {
 }
 input {
   height: 30px;
+}
+.boutique-select {
+  width: 100%;
 }
 .attr {
   width: 100%;

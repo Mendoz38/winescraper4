@@ -59,6 +59,20 @@ export async function fetchScrappers(): Promise<Scrapper[]> {
   return body.result ?? [];
 }
 
+export type BoutiqueOption = { id: number; nom_boutique: string | null };
+
+// get boutiques (id + nom) pour l'autocomplete
+export async function fetchBoutiques(): Promise<BoutiqueOption[]> {
+  const response = await fetch(`${API_BASE}/ws/boutiques`);
+
+  if (!response.ok) {
+    throw new Error(`Erreur ${response.status}`);
+  }
+
+  const body = (await response.json()) as ApiEnvelope<BoutiqueOption[]>;
+  return body.result ?? [];
+}
+
 // get scrapper by id
 export async function fetchScrapper(id: string): Promise<Scrapper> {
   const response = await fetch(`${API_BASE}/ws/scrappers/${id}`);

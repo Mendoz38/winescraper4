@@ -11,6 +11,15 @@ describe('SelectorInput', () => {
     expect(screen.getByDisplayValue('href')).toBeTruthy();
   });
 
+  it('champ vide : propose l’attribut par défaut et l’envoie avec le sélecteur', () => {
+    const onChange = vi.fn();
+    render(<SelectorInput value="null" defaultAttr="href" onChange={onChange} />);
+
+    expect(screen.getByDisplayValue('href')).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText('Sélecteur CSS'), { target: { value: 'a.name' } });
+    expect(onChange).toHaveBeenCalledWith(JSON.stringify({ selector: 'a.name', scrape: ['attr', 'href'] }));
+  });
+
   it('active puis modifie attr', () => {
     const onChange = vi.fn();
 

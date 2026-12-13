@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { fetchScrapper, createScrapper, updateScrapper, deleteScrapper } from '#/api/endpoints/scrappers';
 import type { Scrapper } from '#/api/endpoints/scrappers';
 import SelectorInput from './components/SelectorInput';
+import BoutiqueSelect from './components/BoutiqueSelect';
 
 type FormValues = {
   id: string;
@@ -35,24 +36,26 @@ type FormValues = {
 // ─── Config du formulaire : une ligne = un groupe affiché côte à côte ────────
 // "cols" fixe la classe CSS de la ligne (1, 2 ou 3 colonnes).
 
-type FieldKind = 'text' | 'number' | 'switch' | 'textarea' | 'selector' | 'disabled';
+type FieldKind = 'text' | 'number' | 'switch' | 'textarea' | 'selector' | 'boutique' | 'disabled';
 
 type FieldDef = {
   name: keyof FormValues;
   label: string;
   kind?: FieldKind;
   editOnly?: boolean; // affiché uniquement en mode édition
+  highlight?: 'extract' | 'mode' | 'pagination' | 'niveau'; // mise en évidence (une couleur par variante)
+  attr?: string; // attribut par défaut d'un champ "selector" (src, href…)
 };
 
 const FORM_ROWS: FieldDef[][] = [
   [
     { name: 'a_scraper', label: 'A scraper', kind: 'switch' },
     { name: 'active', label: 'Actif', kind: 'switch' },
-    { name: 'niveau', label: 'Niveau', kind: 'number' },
+    { name: 'niveau', label: 'Niveau', kind: 'number', highlight: 'niveau' },
   ],
   [
     { name: 'id', label: 'ID', kind: 'disabled', editOnly: true },
-    { name: 'boutique_id', label: 'Boutique ID', kind: 'number' },
+    { name: 'boutique_id', label: 'Boutique', kind: 'boutique' },
   ],
   [{ name: 'urls_text', label: 'URLs (JSON array)', kind: 'textarea' }],
   [
@@ -60,19 +63,19 @@ const FORM_ROWS: FieldDef[][] = [
     { name: 'day_cron', label: 'Day cron' },
   ],
   [
-    { name: 'mode', label: 'Mode' },
+    { name: 'mode', label: 'Mode', highlight: 'mode' },
     { name: 'thecat', label: 'Catégorie' },
   ],
-  [{ name: 'pagination', label: 'Pagination (ex: .next[rel=next])' }],
+  [{ name: 'pagination', label: 'Pagination (ex: .next[rel=next])', highlight: 'pagination' }],
   [{ name: 'load_more', label: 'Load more (ex: .load-more-btn[data-load])' }],
-  [{ name: 'item_selector', label: 'Item selector' }],
-  [{ name: 'sel_domaine', label: 'Sel domaine' }],
-  [{ name: 'sel_cuvee', label: 'Sel cuvee' }],
-  [{ name: 'sel_prix', label: 'Sel prix' }],
-  [{ name: 'sel_image_json', label: 'sel_image', kind: 'selector' }],
-  [{ name: 'sel_link_text', label: 'Sel link (JSON)', kind: 'selector' }],
+  [{ name: 'item_selector', label: 'Item selector', highlight: 'extract' }],
+  [{ name: 'sel_domaine', label: 'Domaine', highlight: 'extract' }],
+  [{ name: 'sel_cuvee', label: 'Cuvée', highlight: 'extract' }],
+  [{ name: 'sel_prix', label: 'Prix', highlight: 'extract' }],
+  [{ name: 'sel_image_json', label: 'Image', kind: 'selector', attr: 'src', highlight: 'extract' }],
+  [{ name: 'sel_link_text', label: 'Link', kind: 'selector', attr: 'href', highlight: 'extract' }],
   [
-    { name: 'sel_stock', label: 'Sel stock' },
+    { name: 'sel_stock', label: 'Stock', highlight: 'extract' },
     { name: 'sel_category', label: 'Domaine en dur' },
   ],
   [
@@ -86,7 +89,7 @@ const ROW_CLASS: Record<number, string> = {
   3: 'input-trois-colonnes',
 };
 
-const renderControl = (kind: FieldKind = 'text') => {
+const renderControl = (kind: FieldKind = 'text', attr?: string) => {
   switch (kind) {
     case 'switch':
       return <Switch />;
@@ -95,7 +98,9 @@ const renderControl = (kind: FieldKind = 'text') => {
     case 'textarea':
       return <Input.TextArea rows={4} />;
     case 'selector':
-      return <SelectorInput />;
+      return <SelectorInput defaultAttr={attr} />;
+    case 'boutique':
+      return <BoutiqueSelect />;
     case 'disabled':
       return <Input disabled />;
     default:
@@ -249,15 +254,15 @@ export function EditPage({ id }: Props) {
 
               {rows.map((row) => (
                 <div key={row.map((f) => f.name).join('-')} className={ROW_CLASS[row.length]}>
-                  {row.map(({ name, label, kind }) => (
+                  {row.map(({ name, label, kind, attr, highlight }) => (
                     <Form.Item
                       key={name}
                       label={label}
                       name={name}
                       valuePropName={kind === 'switch' ? 'checked' : 'value'}
-                      className="floating-label"
+                      className={highlight ? `floating-label field-highlight field-hl-${highlight}` : 'floating-label'}
                     >
-                      {renderControl(kind)}
+                      {renderControl(kind, attr)}
                     </Form.Item>
                   ))}
                 </div>

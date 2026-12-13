@@ -116,6 +116,19 @@ describe('scrape', () => {
       const rows = await scrape({ url: ['/a', '/b', '/c'].map((p) => `${server.url}${p}`), data: productData });
       expect(rows.map((r) => r.cuvee)).toEqual(['Cuvée 1', 'Cuvée 3']);
     });
+
+    it('ignore les pages 404 d’un intervalle, sans les réessayer', async () => {
+      server = await startServer({ '/p/1': productPage([vin(1)]), '/p/2': productPage([vin(2)]) });
+      const rows = await scrape({ url: `${server.url}/p/[1-4]`, data: productData });
+      expect(rows.map((r) => r.cuvee)).toEqual(['Cuvée 1', 'Cuvée 2']);
+      expect(server.hits['/p/3']).toBe(1);
+      expect(server.hits['/p/4']).toBe(1);
+    });
+
+    it('échoue si toutes les URLs sont en 404', async () => {
+      server = await startServer({});
+      await expect(scrape({ url: `${server.url}/p/[1-2]`, data: productData })).rejects.toThrow(/404/);
+    });
   });
 
   describe('pagination', () => {

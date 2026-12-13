@@ -38,6 +38,28 @@ describe('ListPage', () => {
     expect(screen.getByText('Erreur test')).toBeTruthy();
   });
 
+  it('filtre sans tenir compte de la casse ni des accents', () => {
+    localStorage.clear();
+    const base = { boutique_id: 1, en_ligne: true, payant: false, retrait: true, thecat: 'ok', niveau: 1, scrapper_niveau: 1, a_scraper: true, active: true, last_run: null };
+    vi.spyOn(hook, 'useScrappers').mockReturnValue({
+      items: [
+        { ...base, id: '1', nom_boutique: 'Cave Élysée' } as Scrapper,
+        { ...base, id: '2', nom_boutique: 'Autre Boutique' } as Scrapper,
+      ],
+      loading: false,
+      error: null,
+      refresh: refreshMock,
+    });
+
+    render(<ListPage />);
+
+    fireEvent.change(screen.getByPlaceholderText('Rechercher par nom de boutique...'), { target: { value: 'CAVE ELYSEE' } });
+
+    expect(screen.getByText('Cave Élysée')).toBeTruthy();
+    expect(screen.queryByText('Autre Boutique')).toBeNull();
+    localStorage.clear();
+  });
+
   it('filtre, ouvre vue et lance scrape', async () => {
     vi.spyOn(hook, 'useScrappers').mockReturnValue({
       items: [

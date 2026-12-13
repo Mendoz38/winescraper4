@@ -24,7 +24,17 @@ interface Scraper {
   a_scraper: boolean;
   active: boolean;
   last_run: string | null;
+  created_at: string | null;
 }
+
+// Recherche insensible à la casse et aux accents
+const normalize = (v: unknown) =>
+  String(v ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+const matches = (value: unknown, query: unknown) => normalize(value).includes(normalize(query));
 
 const bool = (v: boolean | null) => (v === null ? '-' : v ? 'Oui' : 'Non');
 const str = (v: string | null) => v ?? '-';
@@ -78,9 +88,7 @@ const colSearch = (accessor: (r: Scraper) => unknown) => ({
   filterIcon: (filtered: boolean) => <SearchOutlined className={filtered ? 'filter-icon' : ''} />,
   onFilter: (value: any, record: Scraper) => {
     const filterVal = Array.isArray(value) ? value[0] : value;
-    return String(accessor(record) ?? '')
-      .toLowerCase()
-      .includes(String(filterVal ?? '').toLowerCase());
+    return matches(accessor(record), filterVal);
   },
 });
 
@@ -97,9 +105,7 @@ export function ListPage() {
     setIsHydrated(true);
   }, []);
 
-  const filteredItems = boutiqueFilter
-    ? items.filter((i) => (i.nom_boutique ?? '').toLowerCase().includes(boutiqueFilter.toLowerCase()))
-    : items;
+  const filteredItems = boutiqueFilter ? items.filter((i) => matches(i.nom_boutique, boutiqueFilter)) : items;
 
   const goEdit = (id: string | number) => navigate({ to: '/edit', search: { id } });
   const goAdd = () => navigate({ to: '/add' });
@@ -153,14 +159,13 @@ export function ListPage() {
 
   const columns: any[] = [
     {
-      title: 'ID',
-      dataIndex: 'id',
-      key: 'id',
+      title: 'Création',
+      dataIndex: 'created_at',
+      key: 'created_at',
       width: 120,
       className: 'table-id-col',
-      sorter: (a: Scraper, b: Scraper) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }),
-      ...colSearch((r) => r.id),
-      render: (v: string | number) => clickable(v, v),
+      sorter: (a: Scraper, b: Scraper) => dayjs(a.created_at ?? '1970').valueOf() - dayjs(b.created_at ?? '1970').valueOf(),
+      render: (v: string | null, r: Scraper) => clickable(r.id, v ? dayjs(v).format('DD/MM/YYYY') : '-'),
     },
     {
       title: 'Boutique',
