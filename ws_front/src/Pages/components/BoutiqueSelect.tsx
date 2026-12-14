@@ -18,7 +18,7 @@ export default function BoutiqueSelect({ value, onChange }: Props) {
 
   return (
     <Select
-      className="boutique-select"
+      className="select-full"
       showSearch
       allowClear
       loading={isLoading}

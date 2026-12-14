@@ -1,11 +1,31 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Table, Button, Space, Input } from 'antd';
+import type { SorterResult, SortOrder } from 'antd/es/table/interface';
 import { EyeOutlined, ThunderboltOutlined, SearchOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fr';
 import { useScrappers } from '#/api/hooks/useScrappers';
+
+const SCROLL_KEY = 'list:scroll';
+const SORT_KEY = 'list:sort';
+
+type SortState = { columnKey: string; order: SortOrder } | null;
+
+// Tri des colonnes cron : jours dans l'ordre de la semaine (vide = tous les jours, en premier), heures « 3h05 » en minutes
+const WEEK = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const WEEK_EN = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const dayIndex = (v: string | null | undefined) => {
+  const d = (v ?? '').trim().toLowerCase();
+  if (!d) return -1;
+  const i = WEEK.indexOf(d) >= 0 ? WEEK.indexOf(d) : WEEK_EN.indexOf(d);
+  return i >= 0 ? i : 99;
+};
+const hourMinutes = (v: string | null | undefined) => {
+  const m = (v ?? '').trim().match(/^(\d{1,2})h(\d{1,2})$/i);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 9999;
+};
 
 dayjs.extend(relativeTime);
 dayjs.locale('fr');
@@ -25,6 +45,8 @@ interface Scraper {
   active: boolean;
   last_run: string | null;
   created_at: string | null;
+  day_cron: string | null;
+  hour_cron: string | null;
 }
 
 // Recherche insensible à la casse et aux accents
@@ -100,15 +122,47 @@ export function ListPage() {
   const [isHydrated, setIsHydrated] = useState(false);
   const [runningIds, setRunningIds] = useState<Record<string, boolean>>({});
 
+  // Tri des colonnes mémorisé (comme le filtre par nom), réappliqué au retour sur la liste
+  const [sort, setSort] = useState<SortState>(null);
+
   useEffect(() => {
     setBoutiqueFilter(localStorage.getItem('list:boutique-filter') ?? '');
+    try {
+      setSort(JSON.parse(localStorage.getItem(SORT_KEY) ?? 'null') as SortState);
+    } catch {
+      setSort(null);
+    }
     setIsHydrated(true);
   }, []);
 
+  const handleTableChange = (_pagination: unknown, _filters: unknown, sorter: SorterResult<Scraper> | SorterResult<Scraper>[]) => {
+    const s = Array.isArray(sorter) ? sorter[0] : sorter;
+    const next: SortState = s.order && s.columnKey != null ? { columnKey: String(s.columnKey), order: s.order } : null;
+    setSort(next);
+    if (next) localStorage.setItem(SORT_KEY, JSON.stringify(next));
+    else localStorage.removeItem(SORT_KEY);
+  };
+
+  const scrollRestored = useRef(false);
+  useEffect(() => {
+    if (scrollRestored.current || loading || !isHydrated || items.length === 0) return;
+    scrollRestored.current = true;
+    const y = Number(sessionStorage.getItem(SCROLL_KEY) ?? 0);
+    if (y > 0) requestAnimationFrame(() => window.scrollTo(0, y));
+  }, [loading, isHydrated, items.length]);
+
   const filteredItems = boutiqueFilter ? items.filter((i) => matches(i.nom_boutique, boutiqueFilter)) : items;
 
-  const goEdit = (id: string | number) => navigate({ to: '/edit', search: { id } });
-  const goAdd = () => navigate({ to: '/add' });
+  // Position du scroll mémorisée en quittant la liste, restaurée au retour (après édition, sauvegarde, annulation…)
+  const saveScroll = () => sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+  const goEdit = (id: string | number) => {
+    saveScroll();
+    void navigate({ to: '/edit', search: { id } });
+  };
+  const goAdd = () => {
+    saveScroll();
+    void navigate({ to: '/add' });
+  };
   const goView = (id: string | number) => window.open(`${apiBase}/ws/scrappers/${id}/view`, '_blank');
   const goScrape = async (id: string | number) => {
     const key = String(id);
@@ -176,7 +230,7 @@ export function ListPage() {
     {
       title: 'Nivo',
       dataIndex: 'niveau',
-      key: 'id',
+      key: 'niveau',
       sorter: (a: Scraper, b: Scraper) => {
         const na = Number(a.niveau);
         const nb = Number(b.niveau);
@@ -191,13 +245,13 @@ export function ListPage() {
       title: 'Jour',
       dataIndex: 'day_cron',
       key: 'day_cron',
-      sorter: (a: Scraper, b: Scraper) => Number(a.retrait_db ?? -1) - Number(b.retrait_db ?? -1),
+      sorter: (a: Scraper, b: Scraper) => dayIndex(a.day_cron) - dayIndex(b.day_cron),
     },
     {
-      title: 'Jour',
+      title: 'Heure',
       dataIndex: 'hour_cron',
       key: 'hour_cron',
-      sorter: (a: Scraper, b: Scraper) => Number(a.retrait_db ?? -1) - Number(b.retrait_db ?? -1),
+      sorter: (a: Scraper, b: Scraper) => hourMinutes(a.hour_cron) - hourMinutes(b.hour_cron),
     },
     {
       title: 'Payant',
@@ -340,7 +394,13 @@ export function ListPage() {
                 allowClear
               />
             </div>
-            <Table dataSource={filteredItems} columns={columns} rowKey="id" pagination={false} />
+            <Table
+              dataSource={filteredItems}
+              columns={columns.map((c) => (c.sorter ? { ...c, sortOrder: sort?.columnKey === c.key ? sort.order : null } : c))}
+              rowKey="id"
+              pagination={false}
+              onChange={handleTableChange}
+            />
           </>
         )}
       </section>

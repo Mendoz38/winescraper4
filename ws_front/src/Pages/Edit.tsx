@@ -7,6 +7,7 @@ import { fetchScrapper, createScrapper, updateScrapper, deleteScrapper } from '#
 import type { Scrapper } from '#/api/endpoints/scrappers';
 import SelectorInput from './components/SelectorInput';
 import BoutiqueSelect from './components/BoutiqueSelect';
+import { DayCronSelect, HourCronInput } from './components/CronInputs';
 
 type FormValues = {
   id: string;
@@ -36,7 +37,7 @@ type FormValues = {
 // ─── Config du formulaire : une ligne = un groupe affiché côte à côte ────────
 // "cols" fixe la classe CSS de la ligne (1, 2 ou 3 colonnes).
 
-type FieldKind = 'text' | 'number' | 'switch' | 'textarea' | 'selector' | 'boutique' | 'disabled';
+type FieldKind = 'text' | 'number' | 'switch' | 'textarea' | 'selector' | 'boutique' | 'day' | 'hour' | 'disabled';
 
 type FieldDef = {
   name: keyof FormValues;
@@ -59,8 +60,8 @@ const FORM_ROWS: FieldDef[][] = [
   ],
   [{ name: 'urls_text', label: 'URLs (JSON array)', kind: 'textarea' }],
   [
-    { name: 'hour_cron', label: 'Hour cron' },
-    { name: 'day_cron', label: 'Day cron' },
+    { name: 'hour_cron', label: 'Hour cron', kind: 'hour' },
+    { name: 'day_cron', label: 'Day cron', kind: 'day' },
   ],
   [
     { name: 'mode', label: 'Mode', highlight: 'mode' },
@@ -101,6 +102,10 @@ const renderControl = (kind: FieldKind = 'text', attr?: string) => {
       return <SelectorInput defaultAttr={attr} />;
     case 'boutique':
       return <BoutiqueSelect />;
+    case 'day':
+      return <DayCronSelect />;
+    case 'hour':
+      return <HourCronInput />;
     case 'disabled':
       return <Input disabled />;
     default:
