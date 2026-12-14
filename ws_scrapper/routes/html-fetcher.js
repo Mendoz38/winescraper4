@@ -107,23 +107,6 @@ const scrollFull = (page) =>
       })
   );
 
-/** Clique répétitivement sur un bouton "voir plus" jusqu'à sa disparition. */
-const clickLoadMoreUntilGone = async (page, selector) => {
-  if (!selector) return;
-  for (let i = 0; i < 200; i++) {
-    try {
-      console.log('[fetcher] lazy:clic load more : ', i + 1);
-      await page.$eval(selector, (el) => {
-        el.scrollIntoView();
-        el.click();
-      });
-      await wait(500);
-    } catch {
-      break;
-    }
-  }
-};
-
 /** Force src sur les images dont currentSrc est déjà résolu. */
 const materializeImages = (page) =>
   page.evaluate(() => {
@@ -132,7 +115,78 @@ const materializeImages = (page) =>
     });
   });
 
-const fetchLazy = async (url, { loadMore } = {}) => {
+const LOAD_MORE_MAX_WAIT_MS = 5000;
+
+/** Empreinte de la liste de produits : change quand un clic en ajoute (dernier) ou en remplace (premier). */
+const itemsSignature = (page, itemSelector) =>
+  page
+    .$$eval(itemSelector, (els) => `${els.length}|${els[0]?.outerHTML ?? ''}|${els.at(-1)?.outerHTML ?? ''}`)
+    .catch(() => '');
+
+/**
+ * Clique répétitivement sur un bouton "voir plus" jusqu'à sa disparition.
+ * Avec itemSelector : attend que la liste change après chaque clic et mémorise tous les produits vus,
+ * car certains sites (pagination AJAX) REMPLACENT les produits au lieu de les ajouter.
+ * @returns {Promise<string[]>} outerHTML de tous les produits vus (sans doublon)
+ */
+const clickLoadMoreUntilGone = async (page, selector, itemSelector) => {
+  const seen = new Set();
+  const collect = async () => {
+    if (!itemSelector) return;
+    await materializeImages(page);
+    const htmls = await page.$$eval(itemSelector, (els) => els.map((el) => el.outerHTML)).catch(() => []);
+    htmls.forEach((h) => seen.add(h));
+  };
+
+  await collect();
+  if (!selector) return [...seen];
+
+  for (let i = 0; i < 200; i++) {
+    const before = itemSelector ? await itemsSignature(page, itemSelector) : null;
+    try {
+      console.log('[fetcher] lazy:clic load more : ', i + 1);
+      await page.$eval(selector, (el) => {
+        el.scrollIntoView();
+        el.click();
+      });
+    } catch {
+      break;
+    }
+
+    if (!itemSelector) {
+      await wait(500);
+      continue;
+    }
+
+    let changed = false;
+    for (let waited = 0; waited < LOAD_MORE_MAX_WAIT_MS && !changed; waited += 250) {
+      await wait(250);
+      changed = (await itemsSignature(page, itemSelector)) !== before;
+    }
+    if (!changed) {
+      console.warn('[fetcher] lazy:load more sans effet, arrêt au clic', i + 1);
+      break;
+    }
+    await wait(300); // laisse finir le rendu (images…)
+    await collect();
+  }
+  return [...seen];
+};
+
+/** Remet dans la page tous les produits vus si le "voir plus" les a remplacés au fil des clics. */
+const restoreAllItems = (page, itemSelector, htmls) =>
+  page.$$eval(
+    itemSelector,
+    (els, all) => {
+      const parent = els[0]?.parentElement;
+      if (!parent || all.length <= els.length) return;
+      els.forEach((el) => el.remove());
+      parent.insertAdjacentHTML('beforeend', all.join(''));
+    },
+    htmls
+  );
+
+const fetchLazy = async (url, { loadMore, itemSelector } = {}) => {
   // console.log('[fetcher] lazy:request url=', url);
   const browser = await getBrowser();
   const page = await browser.newPage();
@@ -156,7 +210,11 @@ const fetchLazy = async (url, { loadMore } = {}) => {
     await wait(1500);
     await scrollFull(page);
     await wait(1000);
-    await clickLoadMoreUntilGone(page, loadMore);
+    const allItems = await clickLoadMoreUntilGone(page, loadMore, itemSelector);
+    if (loadMore && itemSelector) {
+      console.log('[fetcher] lazy:load more produits vus=', allItems.length);
+      await restoreAllItems(page, itemSelector, allItems);
+    }
     await materializeImages(page);
     const html = await page.content();
     // console.log('[fetcher] lazy:content url=', url, 'bytes=', html?.length ?? 0);
@@ -171,9 +229,10 @@ const fetchLazy = async (url, { loadMore } = {}) => {
 /**
  * Récupère le HTML d'une URL.
  * @param {string} url
- * @param {{ lazy?: boolean, loadMore?: string }} options
+ * @param {{ lazy?: boolean, loadMore?: string, itemSelector?: string }} options
  */
-const fetchHtml = (url, { lazy = false, loadMore } = {}) => (lazy ? fetchLazy(url, { loadMore }) : fetchEasy(url));
+const fetchHtml = (url, { lazy = false, loadMore, itemSelector } = {}) =>
+  lazy ? fetchLazy(url, { loadMore, itemSelector }) : fetchEasy(url);
 
 const closeBrowser = async () => {
   if (_browser) {

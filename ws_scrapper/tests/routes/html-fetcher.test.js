@@ -69,8 +69,23 @@ describe.skipIf(!process.env.BROWSER_EXEC)('fetchHtml — mode lazy (puppeteer)'
     </script>
   </body></html>`;
 
+  // Pagination AJAX : chaque clic REMPLACE les produits (cas leszinzinsduvin.com)
+  const replacePage = `<!doctype html><html><body>
+    <ul id="list"></ul>
+    <div id="pages"></div>
+    <script>
+      let current = 1;
+      const render = () => {
+        document.getElementById('list').innerHTML = [1, 2].map((i) => '<li class="product">Vin ' + ((current - 1) * 2 + i) + '</li>').join('');
+        document.getElementById('pages').innerHTML = current < 3 ? '<span id="next">suivant</span>' : '';
+      };
+      document.getElementById('pages').addEventListener('click', () => setTimeout(() => { current++; render(); }, 300));
+      render();
+    </script>
+  </body></html>`;
+
   beforeAll(async () => {
-    server = await startServer({ '/lazy': lazyPage, '/gone': { status: 410, body: 'Gone' } });
+    server = await startServer({ '/lazy': lazyPage, '/replace': replacePage, '/gone': { status: 410, body: 'Gone' } });
   });
 
   afterAll(async () => {
@@ -83,6 +98,18 @@ describe.skipIf(!process.env.BROWSER_EXEC)('fetchHtml — mode lazy (puppeteer)'
     const $ = cheerio.load(html);
     expect($('li.product')).toHaveLength(7);
     expect($('#more')).toHaveLength(0);
+  }, 30000);
+
+  it('ne duplique pas les produits quand « voir plus » les ajoute', async () => {
+    const html = await fetchHtml(`${server.url}/lazy`, { lazy: true, loadMore: '#more', itemSelector: 'li.product' });
+    const $ = cheerio.load(html);
+    expect($('li.product')).toHaveLength(7);
+  }, 30000);
+
+  it('garde les produits de chaque page quand « voir plus » les remplace (pagination AJAX)', async () => {
+    const html = await fetchHtml(`${server.url}/replace`, { lazy: true, loadMore: '#next', itemSelector: 'li.product' });
+    const $ = cheerio.load(html);
+    expect($('li.product').map((_, el) => $(el).text()).get()).toEqual(['Vin 1', 'Vin 2', 'Vin 3', 'Vin 4', 'Vin 5', 'Vin 6']);
   }, 30000);
 
   it('lève une erreur sur un statut >= 400', async () => {

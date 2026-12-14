@@ -89,6 +89,7 @@ const isNotFoundError = (err) => err?.status === 404 || err?.status === 410;
 const fetchOpts = (config) => ({
   lazy: config.mode === 'lazy',
   loadMore: config.load_more,
+  itemSelector: config.data?.csv?.[0],
 });
 
 /**
