@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/fr';
 import { useScrappers } from '#/api/hooks/useScrappers';
+import type { Scrapper } from '#/api/endpoints/scrappers';
 
 const SCROLL_KEY = 'list:scroll';
 const SORT_KEY = 'list:sort';
@@ -135,7 +136,7 @@ export function ListPage() {
     setIsHydrated(true);
   }, []);
 
-  const handleTableChange = (_pagination: unknown, _filters: unknown, sorter: SorterResult<Scraper> | SorterResult<Scraper>[]) => {
+  const handleTableChange = (_pagination: unknown, _filters: unknown, sorter: SorterResult<Scrapper> | SorterResult<Scrapper>[]) => {
     const s = Array.isArray(sorter) ? sorter[0] : sorter;
     const next: SortState = s.order && s.columnKey != null ? { columnKey: String(s.columnKey), order: s.order } : null;
     setSort(next);
@@ -396,7 +397,7 @@ export function ListPage() {
             </div>
             <Table
               dataSource={filteredItems}
-              columns={columns.map((c) => (c.sorter ? { ...c, sortOrder: sort?.columnKey === c.key ? sort.order : null } : c))}
+              columns={columns.map((c) => (c.sorter ? { ...c, sortOrder: sort && sort.columnKey === c.key ? sort.order : null } : c))}
               rowKey="id"
               pagination={false}
               onChange={handleTableChange}

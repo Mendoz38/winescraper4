@@ -85,6 +85,8 @@ const mapWithConcurrency = async (items, limit, mapper) => {
 // ─── Fetch pages ─────────────────────────────────────────────────────────────
 
 const isNotFoundError = (err) => err?.status === 404 || err?.status === 410;
+// Erreur serveur persistante (après retries) : souvent UN produit aux données cassées qui fait planter sa page
+const isServerError = (err) => err?.status >= 500 && err?.status < 600;
 
 const fetchOpts = (config) => ({
   lazy: config.mode === 'lazy',
@@ -218,21 +220,22 @@ const fetchAllPages = async (config) => {
       'delayMs=',
       DELAY_BETWEEN_REQUESTS_MS
     );
-    // Intervalle d'URLs (ex: [1-46]) : une page inexistante (404) est ignorée, pas bloquante
-    let notFoundCount = 0;
+    // Intervalle d'URLs (ex: [1-46]) : une page inexistante (404) ou en erreur serveur (5xx, après retries)
+    // est ignorée, pas bloquante — sauf si toutes les URLs échouent
+    let skippedCount = 0;
     const buckets = await mapWithConcurrency(urls, concurrency, async (seedUrl) => {
       try {
         return await (pagination
           ? followPagination(seedUrl, pagination, opts, max_pages, itemSelector)
           : fetchSinglePage(seedUrl, opts, itemSelector));
       } catch (err) {
-        if (!isNotFoundError(err)) throw err;
-        notFoundCount++;
-        console.warn('[scraper] fetch:skip page inexistante url=', seedUrl, 'status=', err.status);
+        if (!isNotFoundError(err) && !isServerError(err)) throw err;
+        skippedCount++;
+        console.warn('[scraper] fetch:skip page en erreur url=', seedUrl, 'status=', err.status);
         return [];
       }
     });
-    if (notFoundCount === urls.length) throw new Error(`Toutes les URLs (${urls.length}) sont en 404`);
+    if (skippedCount === urls.length) throw new Error(`Toutes les URLs (${urls.length}) sont en erreur (404/5xx)`);
     const flat = buckets.flat();
     const emptyCount = buckets.filter((b) => Array.isArray(b) && b.length === 0).length;
     if (emptyCount > 0) {

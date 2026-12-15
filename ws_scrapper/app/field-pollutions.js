@@ -15,6 +15,7 @@ const FIELD_POLLUTIONS = {
     '&euro;',
     ' EUR',
     '€',
+    '£',
     'Regular price',
     'Price',
     'Prix',

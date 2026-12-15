@@ -129,6 +129,18 @@ describe('scrape', () => {
       server = await startServer({});
       await expect(scrape({ url: `${server.url}/p/[1-2]`, data: productData })).rejects.toThrow(/404/);
     });
+
+    it('ignore une page en erreur serveur persistante (après ses 3 essais) et garde les autres', async () => {
+      server = await startServer({ '/p/1': productPage([vin(1)]), '/p/2': { status: 500, body: 'boom' }, '/p/3': productPage([vin(3)]) });
+      const rows = await scrape({ url: `${server.url}/p/[1-3]`, data: productData });
+      expect(rows.map((r) => r.cuvee)).toEqual(['Cuvée 1', 'Cuvée 3']);
+      expect(server.hits['/p/2']).toBe(3);
+    });
+
+    it('échoue si toutes les URLs sont en erreur serveur', async () => {
+      server = await startServer({ '/p/1': { status: 500, body: 'boom' }, '/p/2': { status: 502, body: 'bad' } });
+      await expect(scrape({ url: `${server.url}/p/[1-2]`, data: productData })).rejects.toThrow(/en erreur/);
+    });
   });
 
   describe('pagination', () => {
