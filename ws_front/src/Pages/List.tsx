@@ -155,7 +155,7 @@ export function ListPage() {
       setSort(null);
     }
     try {
-      setFilters((JSON.parse(localStorage.getItem(FILTERS_KEY) ?? '{}') as FiltersState) ?? {});
+      setFilters((JSON.parse(localStorage.getItem(FILTERS_KEY) ?? '{}') as FiltersState | null) ?? {});
     } catch {
       setFilters({});
     }
@@ -163,7 +163,7 @@ export function ListPage() {
   }, []);
 
   const handleTableChange = (_pagination: unknown, nextFilters: FiltersState, sorter: SorterResult<Scrapper> | SorterResult<Scrapper>[]) => {
-    const active = Object.fromEntries(Object.entries(nextFilters ?? {}).filter(([, v]) => v && v.length > 0));
+    const active = Object.fromEntries(Object.entries(nextFilters).filter(([, v]) => v && v.length > 0));
     setFilters(active);
     if (Object.keys(active).length) localStorage.setItem(FILTERS_KEY, JSON.stringify(active));
     else localStorage.removeItem(FILTERS_KEY);
