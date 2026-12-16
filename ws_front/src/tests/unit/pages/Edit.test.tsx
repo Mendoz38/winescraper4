@@ -67,9 +67,9 @@ describe('EditPage', () => {
       sel_link: null,
       sel_category: null,
       nom_boutique: 'Shop 42',
-      en_ligne: true,
-      payant: false,
-      retrait: false,
+      en_ligne: 'Oui',
+      payant: '',
+      retrait: 'Non',
       last_run: null,
       urls: ['https://shop.example'],
     } satisfies api.Scrapper);

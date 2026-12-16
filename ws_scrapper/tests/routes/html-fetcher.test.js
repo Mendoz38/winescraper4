@@ -84,8 +84,30 @@ describe.skipIf(!process.env.BROWSER_EXEC)('fetchHtml — mode lazy (puppeteer)'
     </script>
   </body></html>`;
 
+  // Scroll infini : charge 4 produits de plus quand l'antépénultième est entièrement visible, avec un grand
+  // pied de page (un simple saut en bas de page ne déclenche donc rien, cas raizins.fr)
+  const scrollPage = `<!doctype html><html><body>
+    <ul id="list"></ul>
+    <footer style="height:3000px">pied de page</footer>
+    <script>
+      const list = document.getElementById('list');
+      const add = (n) => { for (let i = 0; i < n; i++) list.insertAdjacentHTML('beforeend', '<li class="product" style="height:200px">Vin ' + (list.children.length + 1) + '</li>'); };
+      add(4);
+      let batches = 0;
+      const check = () => {
+        const r = list.children[list.children.length - 3].getBoundingClientRect();
+        if (batches < 3 && r.top >= 0 && r.bottom <= window.innerHeight) {
+          window.removeEventListener('scroll', check);
+          batches++;
+          setTimeout(() => { add(4); window.addEventListener('scroll', check); }, 300);
+        }
+      };
+      window.addEventListener('scroll', check);
+    </script>
+  </body></html>`;
+
   beforeAll(async () => {
-    server = await startServer({ '/lazy': lazyPage, '/replace': replacePage, '/gone': { status: 410, body: 'Gone' } });
+    server = await startServer({ '/lazy': lazyPage, '/replace': replacePage, '/scroll': scrollPage, '/gone': { status: 410, body: 'Gone' } });
   });
 
   afterAll(async () => {
@@ -111,6 +133,12 @@ describe.skipIf(!process.env.BROWSER_EXEC)('fetchHtml — mode lazy (puppeteer)'
     const $ = cheerio.load(html);
     expect($('li.product').map((_, el) => $(el).text()).get()).toEqual(['Vin 1', 'Vin 2', 'Vin 3', 'Vin 4', 'Vin 5', 'Vin 6']);
   }, 30000);
+
+  it('suit un scroll infini (load_more = « scroll ») jusqu’au dernier chargement', async () => {
+    const html = await fetchHtml(`${server.url}/scroll`, { lazy: true, loadMore: 'scroll', itemSelector: 'li.product' });
+    const $ = cheerio.load(html);
+    expect($('li.product')).toHaveLength(16);
+  }, 60000);
 
   it('lève une erreur sur un statut >= 400', async () => {
     await expect(fetchHtml(`${server.url}/gone`, { lazy: true })).rejects.toMatchObject({ status: 410 });

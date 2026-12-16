@@ -68,7 +68,7 @@ const FORM_ROWS: FieldDef[][] = [
     { name: 'thecat', label: 'Catégorie' },
   ],
   [{ name: 'pagination', label: 'Pagination (ex: .next[rel=next])', highlight: 'pagination' }],
-  [{ name: 'load_more', label: 'Load more (ex: .load-more-btn[data-load])' }],
+  [{ name: 'load_more', label: 'Load more (ex: .load-more-btn[data-load], ou « scroll » pour un scroll infini)' }],
   [{ name: 'item_selector', label: 'Item selector', highlight: 'extract' }],
   [{ name: 'sel_domaine', label: 'Domaine', highlight: 'extract' }],
   [{ name: 'sel_cuvee', label: 'Cuvée', highlight: 'extract' }],

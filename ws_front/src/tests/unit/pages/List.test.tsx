@@ -40,7 +40,7 @@ describe('ListPage', () => {
 
   it('filtre sans tenir compte de la casse ni des accents', () => {
     localStorage.clear();
-    const base = { boutique_id: 1, en_ligne: true, payant: false, retrait: true, thecat: 'ok', niveau: 1, scrapper_niveau: 1, a_scraper: true, active: true, last_run: null };
+    const base = { boutique_id: 1, en_ligne: 'Oui', payant: '', retrait: 'Oui', thecat: 'ok', niveau: 1, scrapper_niveau: 1, a_scraper: true, active: true, last_run: null };
     vi.spyOn(hook, 'useScrappers').mockReturnValue({
       items: [
         { ...base, id: '1', nom_boutique: 'Cave Élysée' } as Scrapper,
@@ -60,6 +60,27 @@ describe('ListPage', () => {
     localStorage.clear();
   });
 
+  it('affiche Actif (inverse du retrait : Non → Oui, Total → Masqué) et Payant (vide = Non)', () => {
+    localStorage.clear();
+    const base = { boutique_id: 1, en_ligne: 'Oui', thecat: 'ok', niveau: 1, scrapper_niveau: 1, a_scraper: false, active: false, last_run: null };
+    vi.spyOn(hook, 'useScrappers').mockReturnValue({
+      items: [
+        { ...base, id: '1', nom_boutique: 'Normale', payant: '', retrait: 'Non' } as Scrapper,
+        { ...base, id: '2', nom_boutique: 'Masquée', payant: 'Oui', retrait: 'Total' } as Scrapper,
+      ],
+      loading: false,
+      error: null,
+      refresh: refreshMock,
+    });
+
+    render(<ListPage />);
+
+    const cells = (name: string) => [...screen.getByText(name).closest('tr')!.querySelectorAll('td')].map((td) => td.textContent);
+    // colonnes : Création, Boutique, Nivo, Jour, Heure, Payant, Actif (boutique)…
+    expect(cells('Normale').slice(5, 7)).toEqual(['Non', 'Oui']);
+    expect(cells('Masquée').slice(5, 7)).toEqual(['Oui', 'Masqué']);
+  });
+
   it('filtre, ouvre vue et lance scrape', async () => {
     vi.spyOn(hook, 'useScrappers').mockReturnValue({
       items: [
@@ -67,9 +88,9 @@ describe('ListPage', () => {
           id: '1',
           boutique_id: 11,
           nom_boutique: 'Alpha Wines',
-          en_ligne: true,
-          payant: false,
-          retrait: true,
+          en_ligne: 'Oui',
+          payant: '',
+          retrait: 'Oui',
           thecat: 'ok',
           niveau: 1,
           scrapper_niveau: 1,

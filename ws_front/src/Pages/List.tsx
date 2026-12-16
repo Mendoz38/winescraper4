@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { Table, Button, Space, Input } from 'antd';
-import type { SorterResult, SortOrder } from 'antd/es/table/interface';
+import type { FilterValue, SorterResult, SortOrder } from 'antd/es/table/interface';
 import { EyeOutlined, ThunderboltOutlined, SearchOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -11,8 +11,10 @@ import type { Scrapper } from '#/api/endpoints/scrappers';
 
 const SCROLL_KEY = 'list:scroll';
 const SORT_KEY = 'list:sort';
+const FILTERS_KEY = 'list:filters';
 
 type SortState = { columnKey: string; order: SortOrder } | null;
+type FiltersState = Record<string, FilterValue | null>;
 
 // Tri des colonnes cron : jours dans l'ordre de la semaine (vide = tous les jours, en premier), heures « 3h05 » en minutes
 const WEEK = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
@@ -35,9 +37,10 @@ interface Scraper {
   id: string | number;
   boutique_id: number | null;
   nom_boutique: string | null;
-  en_ligne: boolean | null;
-  payant: boolean | null;
-  retrait: boolean | null;
+  en_ligne: string | null;
+  // Champs texte de la boutique (com_boutiques) : payant « Oui » ou vide, retrait « Non » / « Oui » / « Total »
+  payant: string | null;
+  retrait: string | null;
   thecat: string | null;
   niveau: number | null;
   scrapper_niveau: number | null;
@@ -62,6 +65,22 @@ const matches = (value: unknown, query: unknown) => normalize(value).includes(no
 const bool = (v: boolean | null) => (v === null ? '-' : v ? 'Oui' : 'Non');
 const str = (v: string | null) => v ?? '-';
 
+// Payant : « Oui » ou vide (= Non)
+const payantLabel = (v: string | null) => (v == null ? '-' : v.trim().toLowerCase() === 'oui' ? 'Oui' : 'Non');
+// Fond pâle Oui (vert, version claire du « OK » de Cat) / Non (rouge clair) pour Payant et Retrait
+const ouiNonCellStyle = (label: string) => {
+  const v = label.trim().toLowerCase();
+  if (v === 'oui') return { style: { backgroundColor: '#e3fcec', color: '#000' } };
+  if (v === 'non' || v === 'masqué') return { style: { backgroundColor: '#fce8e8', color: '#000' } };
+  return {};
+};
+
+// Boutique active = inverse du champ retrait : Non → Oui (affichage normal), Oui → Non (sans lien), Total → Masqué
+const ACTIF_FROM_RETRAIT: Record<string, string> = { non: 'Oui', oui: 'Non', total: 'Masqué' };
+const actifLabel = (retrait: string | null) => ACTIF_FROM_RETRAIT[(retrait ?? '').trim().toLowerCase()] ?? '-';
+const ACTIF_ORDER = ['Oui', 'Non', 'Masqué'];
+const actifRank = (retrait: string | null) => ACTIF_ORDER.indexOf(actifLabel(retrait));
+
 const catCellStyle = (value: string | null) => {
   const raw = (value ?? '').trim();
   const lower = raw.toLowerCase();
@@ -71,11 +90,11 @@ const catCellStyle = (value: string | null) => {
   }
 
   if (lower === 'ok') {
-    return { backgroundColor: '#74d99f', color: '#000' };
+    return { backgroundColor: '#e3fcec', color: '#000' };
   }
 
   if (lower === 'csv' || lower === 'ws2') {
-    return { backgroundColor: '#faad14', color: '#000' };
+    return { backgroundColor: '#fcc96a', color: '#000' };
   }
 
   return undefined;
@@ -125,6 +144,8 @@ export function ListPage() {
 
   // Tri des colonnes mémorisé (comme le filtre par nom), réappliqué au retour sur la liste
   const [sort, setSort] = useState<SortState>(null);
+  // Filtres de colonnes (Cat, Nivo) mémorisés de la même façon
+  const [filters, setFilters] = useState<FiltersState>({});
 
   useEffect(() => {
     setBoutiqueFilter(localStorage.getItem('list:boutique-filter') ?? '');
@@ -133,10 +154,20 @@ export function ListPage() {
     } catch {
       setSort(null);
     }
+    try {
+      setFilters((JSON.parse(localStorage.getItem(FILTERS_KEY) ?? '{}') as FiltersState) ?? {});
+    } catch {
+      setFilters({});
+    }
     setIsHydrated(true);
   }, []);
 
-  const handleTableChange = (_pagination: unknown, _filters: unknown, sorter: SorterResult<Scrapper> | SorterResult<Scrapper>[]) => {
+  const handleTableChange = (_pagination: unknown, nextFilters: FiltersState, sorter: SorterResult<Scrapper> | SorterResult<Scrapper>[]) => {
+    const active = Object.fromEntries(Object.entries(nextFilters ?? {}).filter(([, v]) => v && v.length > 0));
+    setFilters(active);
+    if (Object.keys(active).length) localStorage.setItem(FILTERS_KEY, JSON.stringify(active));
+    else localStorage.removeItem(FILTERS_KEY);
+
     const s = Array.isArray(sorter) ? sorter[0] : sorter;
     const next: SortState = s.order && s.columnKey != null ? { columnKey: String(s.columnKey), order: s.order } : null;
     setSort(next);
@@ -258,15 +289,17 @@ export function ListPage() {
       title: 'Payant',
       dataIndex: 'payant',
       key: 'payant',
-      sorter: (a: Scraper, b: Scraper) => Number(a.payant ?? -1) - Number(b.payant ?? -1),
-      render: bool,
+      sorter: (a: Scraper, b: Scraper) => payantLabel(a.payant).localeCompare(payantLabel(b.payant), 'fr'),
+      render: payantLabel,
+      onCell: (record: Scraper) => ouiNonCellStyle(payantLabel(record.payant)),
     },
     {
-      title: 'Retrait',
+      title: 'Actif',
       dataIndex: 'retrait',
       key: 'retrait',
-      sorter: (a: Scraper, b: Scraper) => Number(a.retrait ?? -1) - Number(b.retrait ?? -1),
-      render: bool,
+      sorter: (a: Scraper, b: Scraper) => actifRank(a.retrait) - actifRank(b.retrait),
+      render: actifLabel,
+      onCell: (record: Scraper) => ouiNonCellStyle(actifLabel(record.retrait)),
     },
     {
       title: 'Cat',
@@ -397,7 +430,11 @@ export function ListPage() {
             </div>
             <Table
               dataSource={filteredItems}
-              columns={columns.map((c) => (c.sorter ? { ...c, sortOrder: sort && sort.columnKey === c.key ? sort.order : null } : c))}
+              columns={columns.map((c) => ({
+                ...c,
+                ...(c.sorter ? { sortOrder: sort && sort.columnKey === c.key ? sort.order : null } : {}),
+                ...(c.onFilter ? { filteredValue: filters[c.key] ?? null } : {}),
+              }))}
               rowKey="id"
               pagination={false}
               onChange={handleTableChange}

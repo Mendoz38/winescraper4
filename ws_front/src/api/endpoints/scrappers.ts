@@ -2,9 +2,11 @@ export type Scrapper = {
   id: string;
   boutique_id: number | null;
   nom_boutique: string | null;
-  en_ligne: boolean | null;
-  payant: boolean | null;
-  retrait: boolean | null;
+  // Champs texte de la boutique (com_boutiques) : en_ligne « Oui » / « Non » / « Test », payant « Oui » ou vide,
+  // retrait « Non » / « Oui » / « Total »
+  en_ligne: string | null;
+  payant: string | null;
+  retrait: string | null;
   thecat: string | null;
   niveau: number | null;
   scrapper_niveau?: number | null;

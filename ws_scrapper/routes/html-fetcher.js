@@ -1,5 +1,10 @@
+const https = require('https');
 const axios = require('axios');
 const puppeteer = require('puppeteer-core');
+
+// Certificats SSL invalides/expirés acceptés : on ne fait que lire des pages publiques de boutiques
+// (certaines restent en ligne avec un certificat périmé, ex. Raizins)
+const INSECURE_AGENT = new https.Agent({ rejectUnauthorized: false });
 
 let runtimeConfig = {};
 try {
@@ -45,6 +50,7 @@ const fetchEasy = async (url) => {
     responseType: 'text',
     headers: AXIOS_HEADERS,
     timeout: 30000,
+    httpsAgent: INSECURE_AGENT,
     validateStatus: () => true,
   });
 
@@ -80,6 +86,7 @@ const getBrowser = async () => {
     _browser = await puppeteer.launch({
       headless: true,
       defaultViewport: null,
+      acceptInsecureCerts: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
       ...(BROWSER_EXEC && { executablePath: BROWSER_EXEC }),
     });
@@ -173,6 +180,50 @@ const clickLoadMoreUntilGone = async (page, selector, itemSelector) => {
   return [...seen];
 };
 
+// Valeur spéciale du champ load_more : pas de bouton, la boutique charge la suite au défilement (scroll infini)
+const INFINITE_SCROLL = 'scroll';
+
+/**
+ * Scroll infini : descend en bas de page tant que de nouveaux produits apparaissent.
+ * Sans itemSelector, se fie à la hauteur de la page.
+ */
+const scrollUntilNoNewItems = async (page, itemSelector) => {
+  const measure = () =>
+    itemSelector ? page.$$eval(itemSelector, (els) => els.length).catch(() => 0) : page.evaluate(() => document.body.scrollHeight);
+
+  // Amène les derniers produits à l'écran (et pas le pied de page) : beaucoup de sites déclenchent
+  // le chargement quand l'un des derniers produits devient visible, pas en bas de page
+  const scrollToLastItems = () =>
+    page.evaluate(async (sel) => {
+      const els = sel ? document.querySelectorAll(sel) : [];
+      if (!els.length) {
+        window.scrollTo(0, document.body.scrollHeight);
+        return;
+      }
+      for (const el of [...els].slice(-3)) {
+        el.scrollIntoView({ block: 'center' });
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      window.scrollBy(0, 300);
+    }, itemSelector);
+
+  for (let i = 0; i < 200; i++) {
+    const before = await measure();
+    await scrollToLastItems();
+
+    let grew = false;
+    for (let waited = 0; waited < LOAD_MORE_MAX_WAIT_MS && !grew; waited += 250) {
+      await wait(250);
+      grew = (await measure()) > before;
+    }
+    if (!grew) {
+      console.log('[fetcher] lazy:scroll infini terminé après', i, 'chargement(s), mesure=', before);
+      break;
+    }
+    await wait(300); // laisse finir le rendu (images…)
+  }
+};
+
 /** Remet dans la page tous les produits vus si le "voir plus" les a remplacés au fil des clics. */
 const restoreAllItems = (page, itemSelector, htmls) =>
   page.$$eval(
@@ -210,6 +261,11 @@ const fetchLazy = async (url, { loadMore, itemSelector } = {}) => {
     await wait(1500);
     await scrollFull(page);
     await wait(1000);
+    if (loadMore === INFINITE_SCROLL) {
+      await scrollUntilNoNewItems(page, itemSelector);
+      await materializeImages(page);
+      return await page.content();
+    }
     const allItems = await clickLoadMoreUntilGone(page, loadMore, itemSelector);
     if (loadMore && itemSelector) {
       console.log('[fetcher] lazy:load more produits vus=', allItems.length);
