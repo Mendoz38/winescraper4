@@ -40,7 +40,10 @@ const extract = ($, descriptor) => {
  */
 const readAttr = ($, selector, method, param) => {
   if (method === 'attr') {
-    return param === 'src' || param === 'srcset' ? resolveImage($, selector) : epur($(selector).first().attr(param));
+    if (param === 'src' || param === 'srcset') return resolveImage($, selector);
+    // data-srcset (lazyload) : « url 4096w, url 1024w… » → première URL
+    if (param === 'data-srcset') return normalizeImageSrc($(selector).first().attr(param));
+    return epur($(selector).first().attr(param));
   }
   if (method === 'text') {
     return epur($(selector).first().text());

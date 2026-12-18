@@ -83,6 +83,11 @@ describe('extract', () => {
       expect(img(`<div class="pic" style="background-image: url('/bg.jpg')"></div>`)).toBe('/bg.jpg');
     });
 
+    it('attr data-srcset : garde seulement la première URL', () => {
+      const html = '<img class="pic" src="data:image/png;base64,R0" data-srcset="/big.png 4096w, /small-265x265.png 265w">';
+      expect(extract(load(html), { selector: '.pic', scrape: ['attr', 'data-srcset'] })).toBe('/big.png');
+    });
+
     it('en dernier recours, prend la première img du fragment', () => {
       expect(img('<span class="pic"></span><img src="/first.jpg">')).toBe('/first.jpg');
     });
